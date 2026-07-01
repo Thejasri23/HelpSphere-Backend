@@ -1,0 +1,137 @@
+﻿// HelpSphere.Application/Services/AuthService.cs
+using HelpSphere.Application.Common.Exceptions;
+using HelpSphere.Application.DTOs.Auth;
+using HelpSphere.Application.Interfaces.Persistence;
+using HelpSphere.Application.Interfaces.Services;
+using HelpSphere.Domain.Entities;
+using HelpSphere.Domain.Enums;
+
+namespace HelpSphere.Application.Services;
+
+public class AuthService(
+    IUserRepository userRepository,
+    IClientProfileRepository clientProfileRepository,
+    IAgentProfileRepository agentProfileRepository,
+    IAgentIdGenerator agentIdGenerator,
+    IPasswordHasher passwordHasher,
+    ITokenService tokenService,
+    IDateTimeProvider dateTimeProvider)
+{
+    private const int RefreshTokenLifetimeDays = 7;
+    private const int AccessTokenLifetimeMinutes = 15;
+
+    public async Task<CreatedUserDto> CreateClientAsync(CreateClientRequest request, CancellationToken ct = default)
+    {
+        await EnsureUsernameAndEmailAreFreeAsync(request.Username, request.Email, ct);
+
+        var hash = passwordHasher.Hash(request.TemporaryPassword);
+        var user = new User(request.FullName, request.Email, request.Username, hash,
+            UserRole.Customer, mustChangePassword: true);
+
+        await userRepository.AddAsync(user, ct);
+        await userRepository.SaveChangesAsync(ct);
+
+        var profile = new ClientProfile(user.Id, request.CompanyName);
+        await clientProfileRepository.AddAsync(profile, ct);
+        await clientProfileRepository.SaveChangesAsync(ct);
+
+        return new CreatedUserDto(user.Id, user.FullName, user.Username, user.Role.ToString(), AgentId: null);
+    }
+
+    public async Task<CreatedUserDto> CreateAgentAsync(CreateAgentRequest request, CancellationToken ct = default)
+    {
+        await EnsureUsernameAndEmailAreFreeAsync(request.Username, request.Email, ct);
+
+        var hash = passwordHasher.Hash(request.TemporaryPassword);
+        var user = new User(request.FullName, request.Email, request.Username, hash,
+            UserRole.Staff, mustChangePassword: true);
+
+        await userRepository.AddAsync(user, ct);
+        await userRepository.SaveChangesAsync(ct);
+
+        var agentId = await agentIdGenerator.GenerateNextAsync(ct);
+        var profile = new AgentProfile(user.Id, agentId, request.Department);
+        await agentProfileRepository.AddAsync(profile, ct);
+        await agentProfileRepository.SaveChangesAsync(ct);
+
+        return new CreatedUserDto(user.Id, user.FullName, user.Username, user.Role.ToString(), agentId);
+    }
+
+    public async Task<AuthResultDto> LoginAsync(LoginRequest request, CancellationToken ct = default)
+    {
+        var user = await userRepository.GetByUsernameAsync(request.Username, ct)
+            ?? throw new ForbiddenException("Invalid username or password.");
+
+        if (!user.IsActive)
+            throw new ForbiddenException("This account has been deactivated.");
+
+        if (!passwordHasher.Verify(request.Password, user.PasswordHash))
+            throw new ForbiddenException("Invalid username or password.");
+
+        return await IssueTokensAsync(user, ct);
+    }
+
+    public async Task<AuthResultDto> RefreshAsync(string refreshToken, int userId, CancellationToken ct = default)
+    {
+        var user = await userRepository.GetByIdAsync(userId, ct)
+            ?? throw new NotFoundException(nameof(User), userId);
+
+        var hashed = tokenService.HashRefreshToken(refreshToken);
+        if (user.RefreshTokenHash != hashed || user.RefreshTokenExpiresAt < dateTimeProvider.UtcNow)
+            throw new ForbiddenException("Refresh token is invalid or expired.");
+
+        return await IssueTokensAsync(user, ct);
+    }
+
+    public async Task LogoutAsync(int userId, CancellationToken ct = default)
+    {
+        var user = await userRepository.GetByIdAsync(userId, ct)
+            ?? throw new NotFoundException(nameof(User), userId);
+
+        user.ClearRefreshToken();
+        userRepository.Update(user);
+        await userRepository.SaveChangesAsync(ct);
+    }
+
+    public async Task ChangePasswordAsync(ChangePasswordRequest request, CancellationToken ct = default)
+    {
+        var user = await userRepository.GetByIdAsync(request.UserId, ct)
+            ?? throw new NotFoundException(nameof(User), request.UserId);
+
+        if (!passwordHasher.Verify(request.CurrentPassword, user.PasswordHash))
+            throw new ForbiddenException("Current password is incorrect.");
+
+        user.ChangePassword(passwordHasher.Hash(request.NewPassword));
+
+        userRepository.Update(user);
+        await userRepository.SaveChangesAsync(ct);
+    }
+
+    private async Task EnsureUsernameAndEmailAreFreeAsync(string username, string email, CancellationToken ct)
+    {
+        var exists = await userRepository.ExistsByUsernameOrEmailAsync(username, email, ct);
+        if (exists)
+            throw new ValidationException(new Dictionary<string, string[]>
+            {
+                ["username"] = ["Username or email is already taken."]
+            });
+    }
+
+    private async Task<AuthResultDto> IssueTokensAsync(User user, CancellationToken ct)
+    {
+        var accessToken = tokenService.GenerateAccessToken(user);
+        var refreshToken = tokenService.GenerateRefreshToken();
+        var refreshHash = tokenService.HashRefreshToken(refreshToken);
+        var expiresAt = dateTimeProvider.UtcNow.AddDays(RefreshTokenLifetimeDays);
+
+        user.SetRefreshToken(refreshHash, expiresAt);
+        userRepository.Update(user);
+        await userRepository.SaveChangesAsync(ct);
+
+        return new AuthResultDto(
+            user.Id, user.FullName, user.Email, user.Role.ToString(),
+            accessToken, refreshToken,
+            dateTimeProvider.UtcNow.AddMinutes(AccessTokenLifetimeMinutes),
+            user.MustChangePassword);
+    }
+}

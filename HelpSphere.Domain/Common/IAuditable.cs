@@ -1,0 +1,8 @@
+﻿// HelpSphere.Domain/Common/IAuditable.cs
+namespace HelpSphere.Domain.Common;
+
+public interface IAuditable
+{
+    DateTime CreatedAt { get; set; }
+    DateTime? UpdatedAt { get; set; }
+}

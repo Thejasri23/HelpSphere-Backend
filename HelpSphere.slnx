@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="HelpSphere.API/HelpSphere.API.csproj" />
+  <Project Path="HelpSphere.Application/HelpSphere.Application.csproj" />
+  <Project Path="HelpSphere.Domain/HelpSphere.Domain.csproj" />
+  <Project Path="HelpSphere.Infrastructure/HelpSphere.Infrastructure.csproj" />
+  <Project Path="HelpSphere.Tests/HelpSphere.Tests.csproj" />
+</Solution>
