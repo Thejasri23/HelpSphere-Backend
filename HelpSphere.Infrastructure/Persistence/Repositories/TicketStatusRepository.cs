@@ -13,6 +13,9 @@ public class TicketStatusRepository(AppDbContext context) : ITicketStatusReposit
     public Task<List<TicketStatus>> GetAllAsync(CancellationToken ct = default) =>
         context.TicketStatuses.ToListAsync(ct);
 
+    public Task<TicketStatus?> GetByNameAsync(string name, CancellationToken ct = default) =>
+    context.TicketStatuses.FirstOrDefaultAsync(s => s.Name == name, ct);
+
     public async Task<TicketStatus> GetDefaultNewStatusAsync(CancellationToken ct = default) =>
         await context.TicketStatuses.FirstOrDefaultAsync(s => s.IsDefaultNew, ct)
             ?? throw new InvalidOperationException(

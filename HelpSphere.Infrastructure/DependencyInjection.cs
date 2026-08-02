@@ -58,6 +58,7 @@ public static class DependencyInjection
         services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
         services.AddSingleton<ITrackingIdGenerator, TrackingIdGenerator>();
         services.AddScoped<IAgentIdGenerator, AgentIdGenerator>();
+        services.AddScoped<IChatMessageRepository, ChatMessageRepository>();
 
         services.AddScoped<AuthService>();
         services.AddScoped<TicketService>();
@@ -66,7 +67,11 @@ public static class DependencyInjection
         services.AddScoped<EscalationPolicyService>();
         services.AddScoped<RecurringTicketRuleService>();
         services.AddScoped<ReportingService>();
+        services.AddScoped<ProfileService>();
 
+        services.AddScoped<AgentAdminService>();
+        services.AddScoped<ChatService>();
+        services.AddScoped<UserDirectoryService>();
         services.Configure<SystemUserOptions>(configuration.GetSection("SystemUser"));
         services.AddHostedService<EscalationPolicyProcessor>();
         services.AddHostedService<RecurringTicketProcessor>();

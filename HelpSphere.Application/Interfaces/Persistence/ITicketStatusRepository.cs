@@ -10,6 +10,7 @@ public interface ITicketStatusRepository
     Task<TicketStatus> GetDefaultNewStatusAsync(CancellationToken ct = default);
     Task<TicketStatus> GetResolvedStatusAsync(CancellationToken ct = default);
     Task<Dictionary<int, int>> GetTicketCountsByStatusAsync(CancellationToken ct = default);
+    Task<TicketStatus?> GetByNameAsync(string name, CancellationToken ct = default);
     Task<bool> IsInUseAsync(int statusId, CancellationToken ct = default);
     Task AddAsync(TicketStatus status, CancellationToken ct = default);
     void Update(TicketStatus status);

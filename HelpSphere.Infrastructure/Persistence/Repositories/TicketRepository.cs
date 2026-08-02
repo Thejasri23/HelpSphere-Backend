@@ -36,6 +36,11 @@ public class TicketRepository(AppDbContext context) : ITicketRepository
             .Include(t => t.Replies).ThenInclude(r => r.Author)
             .FirstOrDefaultAsync(t => t.TrackingId == trackingId, ct);
 
+    public async Task<List<Ticket>> GetAllForOverviewAsync(CancellationToken ct = default) =>
+    await context.Tickets
+        .Where(t => !t.IsDeleted)
+        .Include(t => t.Replies)
+        .ToListAsync(ct);
     public async Task<PagedResult<Ticket>> GetPagedAsync(TicketFilterParams filter, CancellationToken ct = default)
     {
         var query = context.Tickets

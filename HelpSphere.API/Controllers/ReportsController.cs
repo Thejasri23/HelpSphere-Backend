@@ -31,4 +31,8 @@ public class ReportsController(ReportingService reportingService) : ControllerBa
     public async Task<ActionResult<ResolutionTimeReportDto>> ResolutionTime(
         [FromQuery] DateTime fromDate, [FromQuery] DateTime toDate, CancellationToken ct) =>
         Ok(await reportingService.GetResolutionTimeReportAsync(fromDate, toDate, ct));
+    
+    [HttpGet("overview")]
+    public async Task<ActionResult<TicketOverviewDto>> GetOverview(CancellationToken ct) =>
+        Ok(await reportingService.GetOverviewAsync(ct));
 }

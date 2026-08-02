@@ -1,14 +1,17 @@
 // HelpSphere.Api/Program.cs
 using FluentValidation;
-using Microsoft.EntityFrameworkCore;
 using HelpSphere.Api.Filters;
 using HelpSphere.Api.Middleware;
+using HelpSphere.Application.Common.Settings;
+using HelpSphere.Application.Interfaces.Services;
 using HelpSphere.Application.Validators;
 using HelpSphere.Infrastructure;
+using HelpSphere.Infrastructure.Files;
 using HelpSphere.Infrastructure.Persistence;
 using HelpSphere.Infrastructure.Persistence.Seed;
 using HelpSphere.Infrastructure.RealTime;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Serilog;
@@ -67,7 +70,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             }
         };
     });
-
+builder.Services.Configure<AppUrlSettings>(builder.Configuration.GetSection("AppUrls"));
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
 builder.Services.AddAuthorization();
 
 // --- CORS ---
@@ -132,13 +137,12 @@ app.UseMiddleware<RequestLoggingMiddleware>();
 
 app.UseCors("HelpSphereClient");
 
+
+app.UseStaticFiles(); // serves /uploads/* for attachment downloads
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
 app.MapHub<NotificationHub>("/hubs/notifications");
-
-
-Console.WriteLine("Application starting...");
 
 app.Run();

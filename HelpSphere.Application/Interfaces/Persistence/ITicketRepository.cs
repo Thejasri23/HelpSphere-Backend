@@ -16,6 +16,7 @@ public interface ITicketRepository
     Task<List<Ticket>> GetByCategoryAsync(int categoryId, bool activeOnly, CancellationToken ct = default);
     Task<List<Ticket>> GetCreatedOrUpdatedBetweenAsync(DateTime fromDate, DateTime toDate, CancellationToken ct = default);
     Task AddAsync(Ticket ticket, CancellationToken ct = default);
+    Task<List<Ticket>> GetAllForOverviewAsync(CancellationToken ct = default);
     void Update(Ticket ticket);
     Task<int> SaveChangesAsync(CancellationToken ct = default);
 }

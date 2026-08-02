@@ -1,4 +1,5 @@
 ﻿// HelpSphere.Api/Controllers/TicketsController.cs
+using System.Security.Claims;
 using HelpSphere.Application.Common;
 using HelpSphere.Application.DTOs.Tickets;
 using HelpSphere.Application.Services;
@@ -67,6 +68,16 @@ public class TicketsController(TicketService ticketService) : ControllerBase
     {
         await ticketService.AddTimeWorkedAsync(id, duration, ct);
         return NoContent();
+    }
+
+    // Customer-side close, once the ticket is Resolved. Administrators may also
+    // force-close on a customer's behalf.
+    [HttpPost("{id:int}/close")]
+    public async Task<ActionResult<TicketDetailDto>> Close(int id, CancellationToken ct)
+    {
+        var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var isAdministrator = User.IsInRole("Administrator");
+        return Ok(await ticketService.CloseTicketAsync(id, userId, isAdministrator, ct));
     }
 
     [HttpDelete("{id:int}")]

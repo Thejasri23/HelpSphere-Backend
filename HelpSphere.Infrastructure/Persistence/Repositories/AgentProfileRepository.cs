@@ -1,5 +1,4 @@
-﻿// HelpSphere.Infrastructure/Persistence/Repositories/AgentProfileRepository.cs
-using HelpSphere.Application.Interfaces.Persistence;
+﻿using HelpSphere.Application.Interfaces.Persistence;
 using HelpSphere.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,8 +15,13 @@ public class AgentProfileRepository(AppDbContext context) : IAgentProfileReposit
     public Task<int> GetCountAsync(CancellationToken ct = default) =>
         context.AgentProfiles.CountAsync(ct);
 
+    public Task<List<AgentProfile>> GetAllAsync(CancellationToken ct = default) =>
+        context.AgentProfiles.ToListAsync(ct);
+
     public async Task AddAsync(AgentProfile profile, CancellationToken ct = default) =>
         await context.AgentProfiles.AddAsync(profile, ct);
+
+    public void Update(AgentProfile profile) => context.AgentProfiles.Update(profile);
 
     public Task<int> SaveChangesAsync(CancellationToken ct = default) => context.SaveChangesAsync(ct);
 }

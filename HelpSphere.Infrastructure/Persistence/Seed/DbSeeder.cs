@@ -20,6 +20,8 @@ public static class DbSeeder
         Console.WriteLine("Statuses seeding done.");
         await SeedPrioritiesAsync(context);
         Console.WriteLine("Priorities seeding done.");
+        await SeedCategoriesAsync(context);
+        Console.WriteLine("Categories seeding done.");
         await context.SaveChangesAsync();
         Console.WriteLine("Seeding finished and changes saved.");
     }
@@ -39,12 +41,10 @@ public static class DbSeeder
 
         var systemUser = new User(
             "System",
-            SystemEmail,        // ← using the constant, not a hardcoded string
-            SystemUsername,     // ← using the constant
+            SystemEmail,
+            SystemUsername,
             hash,
             UserRole.Administrator);
-
-        //systemUser.Deactivate();
 
         await context.Users.AddAsync(systemUser);
     }
@@ -56,19 +56,21 @@ public static class DbSeeder
 
         var statuses = new[]
         {
-            new TicketStatus("New", ".open", isBuiltIn: true, isChangeableByCustomer: false,
-                isResolvedState: false, displayOrder: 1, isDefaultNew: true),
-            new TicketStatus("Waiting Reply", ".waitingreply", isBuiltIn: true, isChangeableByCustomer: false,
-                isResolvedState: false, displayOrder: 2),
-            new TicketStatus("Replied", ".replied", isBuiltIn: true, isChangeableByCustomer: false,
-                isResolvedState: false, displayOrder: 3),
-            new TicketStatus("In Progress", ".inprogress", isBuiltIn: true, isChangeableByCustomer: false,
-                isResolvedState: false, displayOrder: 4),
-            new TicketStatus("On Hold", ".onhold", isBuiltIn: true, isChangeableByCustomer: false,
-                isResolvedState: false, displayOrder: 5),
-            new TicketStatus("Resolved", ".resolved", isBuiltIn: true, isChangeableByCustomer: false,
-                isResolvedState: true, displayOrder: 6),
-        };
+        new TicketStatus("New", "#2757C2", isBuiltIn: true, isChangeableByCustomer: false,
+            isResolvedState: false, displayOrder: 1, isDefaultNew: true),
+        new TicketStatus("Waiting Reply", "#F59E0B", isBuiltIn: true, isChangeableByCustomer: false,
+            isResolvedState: false, displayOrder: 2),
+        new TicketStatus("Replied", "#14B6DB", isBuiltIn: true, isChangeableByCustomer: false,
+            isResolvedState: false, displayOrder: 3),
+        new TicketStatus("In Progress", "#8B5CF6", isBuiltIn: true, isChangeableByCustomer: false,
+            isResolvedState: false, displayOrder: 4),
+        new TicketStatus("On Hold", "#FB923C", isBuiltIn: true, isChangeableByCustomer: false,
+            isResolvedState: false, displayOrder: 5),
+        new TicketStatus("Resolved", "#22C55E", isBuiltIn: true, isChangeableByCustomer: false,
+            isResolvedState: true, displayOrder: 6),
+        new TicketStatus("Closed", "#5B6472", isBuiltIn: true, isChangeableByCustomer: false,
+            isResolvedState: true, displayOrder: 7),
+    };
 
         await context.TicketStatuses.AddRangeAsync(statuses);
         Console.WriteLine("Statuses added.");
@@ -89,5 +91,23 @@ public static class DbSeeder
 
         await context.TicketPriorities.AddRangeAsync(priorities);
         Console.WriteLine("Priorities added.");
+    }
+
+    private static async Task SeedCategoriesAsync(AppDbContext context)
+    {
+        if (await context.Set<TicketCategory>().AnyAsync()) return;
+        Console.WriteLine("Seeding categories...");
+
+        var categories = new[]
+        {
+            new TicketCategory("Technical Support", isPublic: true, autoAssign: false, defaultDueDateDays: 2),
+            new TicketCategory("Billing & Payments", isPublic: true, autoAssign: false, defaultDueDateDays: 3),
+            new TicketCategory("Account & Access", isPublic: true, autoAssign: false, defaultDueDateDays: 1),
+            new TicketCategory("Feature Request", isPublic: true, autoAssign: false, defaultDueDateDays: 7),
+            new TicketCategory("General Inquiry", isPublic: true, autoAssign: false, defaultDueDateDays: 3),
+        };
+
+        await context.Set<TicketCategory>().AddRangeAsync(categories);
+        Console.WriteLine("Categories added.");
     }
 }

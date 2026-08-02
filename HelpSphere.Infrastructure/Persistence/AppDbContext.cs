@@ -20,7 +20,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<TicketPriority> TicketPriorities => Set<TicketPriority>();
     public DbSet<TicketCategory> TicketCategories => Set<TicketCategory>();
     public DbSet<CustomField> CustomFields => Set<CustomField>();
-
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
     public DbSet<EscalationPolicy> EscalationPolicies => Set<EscalationPolicy>();
     public DbSet<EscalationLevel> EscalationLevels => Set<EscalationLevel>();
     public DbSet<EscalationTicketState> EscalationTicketStates => Set<EscalationTicketState>();

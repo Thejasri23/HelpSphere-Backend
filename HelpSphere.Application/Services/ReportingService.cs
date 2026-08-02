@@ -33,7 +33,22 @@ public class ReportingService(
             TotalTimeWorked: TimeSpan.FromTicks(rows.Sum(r => r.TimeWorked.Ticks)),
             rows);
     }
+    // Always-current snapshot — deliberately NOT date-filtered, unlike GetStatisticsSummaryAsync,
+    // so these numbers reflect the true current state regardless of which date range is selected.
+    public async Task<TicketOverviewDto> GetOverviewAsync(CancellationToken ct = default)
+    {
+        var tickets = await ticketRepository.GetAllForOverviewAsync(ct);
 
+        var openCount = tickets.Count(t => t.ResolvedAt is null);
+        var resolvedAwaitingCloseCount = tickets.Count(t => t.ResolvedAt is not null && t.ClosedAt is null);
+        var closedCount = tickets.Count(t => t.ClosedAt is not null);
+        var unansweredCount = tickets.Count(t => t.ResolvedAt is null && !t.Replies.Any(r => r.IsStaffReply));
+        var unassignedCount = tickets.Count(t => t.ResolvedAt is null && t.AssigneeId is null);
+
+        return new TicketOverviewDto(
+            tickets.Count, openCount, resolvedAwaitingCloseCount, closedCount,
+            unansweredCount, unassignedCount);
+    }
     public async Task<StatisticsSummaryDto> GetStatisticsSummaryAsync(
         DateTime fromDate, DateTime toDate, int? categoryId, int? userId, CancellationToken ct = default)
     {

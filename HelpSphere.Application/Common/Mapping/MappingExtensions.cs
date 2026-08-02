@@ -30,10 +30,10 @@ public static class MappingExtensions
             category.AutoAssign, category.DefaultDueDateDays, ticketCount,
             category.CustomFields.Select(f => f.ToDto()).ToList());
 
-    public static TicketReplyDto ToDto(this TicketReply reply) =>
-        new(reply.Id, reply.Author?.FullName ?? "Unknown", reply.IsStaffReply,
-            reply.Message, reply.CreatedAt, reply.RatedHelpfulValue);
-
+    public static TicketReplyDto ToDto(this TicketReply reply, TicketAttachment? attachment = null) => new(
+    reply.Id, reply.Author?.FullName ?? "Unknown", reply.IsStaffReply, reply.Message,
+    reply.CreatedAt, reply.RatedHelpfulValue,
+    attachment?.StoragePath, attachment?.FileName, attachment?.SizeInBytes);
     public static TicketSummaryDto ToSummaryDto(this Ticket ticket)
     {
         var lastReply = ticket.Replies.OrderByDescending(r => r.CreatedAt).FirstOrDefault();
@@ -42,22 +42,23 @@ public static class MappingExtensions
             && ticket.DueDate.Value < DateTime.UtcNow;
 
         return new TicketSummaryDto(
-            ticket.Id, ticket.TrackingId, ticket.Subject,
-            ticket.RaisedBy?.FullName ?? "Unknown",
-            ticket.Status?.Name ?? string.Empty, ticket.Status?.CssClassOrColor ?? string.Empty,
-            ticket.Priority?.Name ?? string.Empty, ticket.Priority?.CssClassOrColor ?? string.Empty,
-            ticket.Assignee?.FullName, ticket.UpdatedAt ?? ticket.CreatedAt,
-            lastReply?.Author?.FullName, isOverdue);
+    ticket.Id, ticket.TrackingId, ticket.Subject,
+    ticket.RaisedBy?.FullName ?? "Unknown",
+    ticket.Status?.Name ?? string.Empty, ticket.Status?.CssClassOrColor ?? string.Empty,
+    ticket.Priority?.Name ?? string.Empty, ticket.Priority?.CssClassOrColor ?? string.Empty,
+    ticket.Assignee?.FullName, ticket.AssigneeId, ticket.Assignee?.AvatarUrl,
+    ticket.CreatedAt, ticket.UpdatedAt ?? ticket.CreatedAt, ticket.ResolvedAt,
+    lastReply?.Author?.FullName, isOverdue);
     }
 
     public static TicketDetailDto ToDetailDto(this Ticket ticket) => new(
-        ticket.Id, ticket.TrackingId, ticket.Subject,
-        ticket.RaisedBy?.FullName ?? "Unknown", ticket.RaisedBy?.Email ?? string.Empty,
-        ticket.StatusId, ticket.Status?.Name ?? string.Empty,
-        ticket.PriorityId, ticket.Priority?.Name ?? string.Empty,
-        ticket.CategoryId, ticket.Category?.Name ?? string.Empty,
-        ticket.Assignee?.FullName, ticket.AssigneeId, ticket.AssignedBy?.FullName,
-        ticket.CreatedAt, ticket.UpdatedAt, ticket.DueDate, ticket.ResolvedAt, ticket.TimeWorked,
-        ticket.Replies.OrderBy(r => r.CreatedAt).Select(r => r.ToDto()).ToList(),
-        ticket.Collaborators.Select(c => c.User?.FullName ?? "Unknown").ToList());
+     ticket.Id, ticket.TrackingId, ticket.Subject,
+     ticket.RaisedBy?.FullName ?? "Unknown", ticket.RaisedBy?.Email ?? string.Empty,
+     ticket.StatusId, ticket.Status?.Name ?? string.Empty,
+     ticket.PriorityId, ticket.Priority?.Name ?? string.Empty,
+     ticket.CategoryId, ticket.Category?.Name ?? string.Empty,
+     ticket.Assignee?.FullName, ticket.AssigneeId, ticket.Assignee?.AvatarUrl, ticket.AssignedBy?.FullName,
+     ticket.CreatedAt, ticket.UpdatedAt, ticket.DueDate, ticket.ResolvedAt, ticket.ClosedAt, ticket.TimeWorked,
+     ticket.Replies.OrderBy(r => r.CreatedAt).Select(r => r.ToDto()).ToList(),
+     ticket.Collaborators.Select(c => c.User?.FullName ?? "Unknown").ToList());
 }

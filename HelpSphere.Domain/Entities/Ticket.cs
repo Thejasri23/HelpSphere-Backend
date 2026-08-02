@@ -31,6 +31,7 @@ public class Ticket : BaseEntity, IAuditable, ISoftDeletable
 
     public DateTime? DueDate { get; private set; }
     public DateTime? ResolvedAt { get; private set; }
+    public DateTime? ClosedAt { get; private set; }
     public TimeSpan TimeWorked { get; private set; } = TimeSpan.Zero;
 
     private readonly List<TicketReply> _replies = [];
@@ -49,6 +50,7 @@ public class Ticket : BaseEntity, IAuditable, ISoftDeletable
     public DateTime? UpdatedAt { get; set; }
     public bool IsDeleted { get; private set; }
     public DateTime? DeletedAt { get; private set; }
+
 
     private Ticket() { } // EF Core
 
@@ -123,6 +125,12 @@ public class Ticket : BaseEntity, IAuditable, ISoftDeletable
             return;
         }
         _customFieldValues.Add(new TicketCustomFieldValue(Id, customFieldId, value));
+    }
+    public void Close(DateTime closedAt)
+    {
+        if (IsDeleted)
+            throw new InvalidTicketStateException("Cannot close a deleted ticket.");
+        ClosedAt = closedAt;
     }
 
     public void AddCollaborator(int userId)

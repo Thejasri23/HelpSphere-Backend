@@ -1,10 +1,12 @@
 ﻿// HelpSphere.Application/Services/AuthService.cs
 using HelpSphere.Application.Common.Exceptions;
+using HelpSphere.Application.Common.Settings;
 using HelpSphere.Application.DTOs.Auth;
 using HelpSphere.Application.Interfaces.Persistence;
 using HelpSphere.Application.Interfaces.Services;
 using HelpSphere.Domain.Entities;
 using HelpSphere.Domain.Enums;
+using Microsoft.Extensions.Options;
 
 namespace HelpSphere.Application.Services;
 
@@ -15,11 +17,15 @@ public class AuthService(
     IAgentIdGenerator agentIdGenerator,
     IPasswordHasher passwordHasher,
     ITokenService tokenService,
-    IDateTimeProvider dateTimeProvider)
+    IDateTimeProvider dateTimeProvider,
+    IEmailService emailService,
+    IOptions<AppUrlSettings> appUrlOptions)
 {
     private const int RefreshTokenLifetimeDays = 7;
     private const int AccessTokenLifetimeMinutes = 15;
+    private const int PasswordResetTokenLifetimeMinutes = 30;
 
+    private readonly AppUrlSettings _appUrls = appUrlOptions.Value;
     public async Task<CreatedUserDto> CreateClientAsync(CreateClientRequest request, CancellationToken ct = default)
     {
         await EnsureUsernameAndEmailAreFreeAsync(request.Username, request.Email, ct);
@@ -38,23 +44,41 @@ public class AuthService(
         return new CreatedUserDto(user.Id, user.FullName, user.Username, user.Role.ToString(), AgentId: null);
     }
 
-    public async Task<CreatedUserDto> CreateAgentAsync(CreateAgentRequest request, CancellationToken ct = default)
+    public async Task<CreatedUserDto> CreateAgentAsync(
+    CreateAgentRequest request,
+    CancellationToken ct = default)
     {
-        await EnsureUsernameAndEmailAreFreeAsync(request.Username, request.Email, ct);
+        await EnsureUsernameAndEmailAreFreeAsync(
+            request.Username,
+            request.Email,
+            ct);
 
         var hash = passwordHasher.Hash(request.TemporaryPassword);
-        var user = new User(request.FullName, request.Email, request.Username, hash,
-            UserRole.Staff, mustChangePassword: true);
+
+        var user = new User(
+            request.FullName,
+            request.Email,
+            request.Username,
+            hash,
+            UserRole.Staff,
+            mustChangePassword: true);
 
         await userRepository.AddAsync(user, ct);
         await userRepository.SaveChangesAsync(ct);
 
         var agentId = await agentIdGenerator.GenerateNextAsync(ct);
-        var profile = new AgentProfile(user.Id, agentId, request.Department);
+
+        var profile = new AgentProfile(user.Id, agentId, request.Department, request.JoinedDate ?? DateTime.UtcNow.Date);
+
         await agentProfileRepository.AddAsync(profile, ct);
         await agentProfileRepository.SaveChangesAsync(ct);
 
-        return new CreatedUserDto(user.Id, user.FullName, user.Username, user.Role.ToString(), agentId);
+        return new CreatedUserDto(
+            user.Id,
+            user.FullName,
+            user.Username,
+            user.Role.ToString(),
+            agentId);
     }
 
     public async Task<AuthResultDto> LoginAsync(LoginRequest request, CancellationToken ct = default)
@@ -105,6 +129,54 @@ public class AuthService(
 
         userRepository.Update(user);
         await userRepository.SaveChangesAsync(ct);
+
+        await emailService.SendTemplateAsync(user.Email, "PasswordChanged",
+            new { user.FullName, ChangedAt = dateTimeProvider.UtcNow.ToString("f") }, ct);
+    }
+
+    // Always succeeds from the caller's perspective — never reveals whether the email exists.
+    public async Task ForgotPasswordAsync(ForgotPasswordRequest request, CancellationToken ct = default)
+    {
+        var user = await userRepository.GetByEmailAsync(request.Email, ct);
+        if (user is null || !user.IsActive) return; // never reveal whether the email exists
+
+        var rawToken = tokenService.GenerateRefreshToken();
+        var tokenHash = tokenService.HashRefreshToken(rawToken);
+        var expiresAt = DateTime.UtcNow.AddMinutes(30);
+
+        user.SetPasswordResetToken(tokenHash, expiresAt);
+        userRepository.Update(user);
+        await userRepository.SaveChangesAsync(ct);
+
+        var resetLink = $"{_appUrls.FrontendBaseUrl.TrimEnd('/')}/reset-password" +
+    $"?email={Uri.EscapeDataString(user.Email)}&token={Uri.EscapeDataString(rawToken)}";
+
+        await emailService.SendTemplateAsync(user.Email, "PasswordReset",
+            new { user.FullName, ResetLink = resetLink, ExpiresInMinutes = 30 }, ct);
+    }
+
+    public async Task ResetPasswordAsync(ResetPasswordRequest request, CancellationToken ct = default)
+    {
+        var user = await userRepository.GetByEmailAsync(request.Email, ct)
+            ?? throw new ForbiddenException("This reset link is invalid or has expired.");
+
+        var tokenHash = tokenService.HashRefreshToken(request.Token);
+
+        if (user.PasswordResetTokenHash != tokenHash
+            || user.PasswordResetTokenExpiresAt is null
+            || user.PasswordResetTokenExpiresAt < DateTime.UtcNow)
+        {
+            throw new ForbiddenException("This reset link is invalid or has expired.");
+        }
+
+        user.ChangePassword(passwordHasher.Hash(request.NewPassword));
+        user.ClearPasswordResetToken();
+
+        userRepository.Update(user);
+        await userRepository.SaveChangesAsync(ct);
+
+        await emailService.SendTemplateAsync(user.Email, "PasswordChanged",
+            new { user.FullName, ChangedAt = DateTime.UtcNow.ToString("f") }, ct);
     }
 
     private async Task EnsureUsernameAndEmailAreFreeAsync(string username, string email, CancellationToken ct)

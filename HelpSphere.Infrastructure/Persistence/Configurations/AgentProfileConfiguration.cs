@@ -1,5 +1,4 @@
-﻿// HelpSphere.Infrastructure/Persistence/Configurations/AgentProfileConfiguration.cs
-using HelpSphere.Domain.Entities;
+﻿using HelpSphere.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -10,10 +9,20 @@ public class AgentProfileConfiguration : IEntityTypeConfiguration<AgentProfile>
     public void Configure(EntityTypeBuilder<AgentProfile> builder)
     {
         builder.ToTable("AgentProfiles");
+
         builder.HasKey(a => a.Id);
 
-        builder.Property(a => a.AgentId).IsRequired().HasMaxLength(20);
-        builder.Property(a => a.Department).IsRequired().HasMaxLength(100);
+        builder.Property(a => a.AgentId)
+            .IsRequired()
+            .HasMaxLength(20);
+
+        builder.Property(a => a.Department)
+            .IsRequired()
+            .HasMaxLength(100);
+
+        builder.Property(a => a.JoinedDate)
+            .IsRequired()
+            .HasColumnType("date");
 
         builder.HasOne(a => a.User)
             .WithMany()
@@ -21,7 +30,10 @@ public class AgentProfileConfiguration : IEntityTypeConfiguration<AgentProfile>
             .OnDelete(DeleteBehavior.Restrict)
             .IsRequired(false);
 
-        builder.HasIndex(a => a.UserId).IsUnique();
-        builder.HasIndex(a => a.AgentId).IsUnique();
+        builder.HasIndex(a => a.UserId)
+            .IsUnique();
+
+        builder.HasIndex(a => a.AgentId)
+            .IsUnique();
     }
 }

@@ -15,6 +15,10 @@ public class User : BaseEntity, IAuditable, ISoftDeletable
     public bool MustChangePassword { get; private set; }
     public string? RefreshTokenHash { get; private set; }
     public DateTime? RefreshTokenExpiresAt { get; private set; }
+    public string? AvatarUrl { get; private set; }
+
+    public string? PasswordResetTokenHash { get; private set; }
+    public DateTime? PasswordResetTokenExpiresAt { get; private set; }
 
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
@@ -52,6 +56,24 @@ public class User : BaseEntity, IAuditable, ISoftDeletable
         if (clearMustChangeFlag) MustChangePassword = false;
     }
 
+    public void SetAvatarUrl(string url) => AvatarUrl = url;
+
+    public void SetPasswordResetToken(string tokenHash, DateTime expiresAt)
+    {
+        PasswordResetTokenHash = tokenHash;
+        PasswordResetTokenExpiresAt = expiresAt;
+    }
+
+    public void ClearPasswordResetToken()
+    {
+        PasswordResetTokenHash = null;
+        PasswordResetTokenExpiresAt = null;
+    }
+    public void AdminResetPassword(string newHash)
+    {
+        PasswordHash = Guard.NotEmpty(newHash, nameof(newHash));
+        MustChangePassword = true; // force them to set a new one at next login
+    }
     public void Deactivate() => IsActive = false;
     public void Activate() => IsActive = true;
 
